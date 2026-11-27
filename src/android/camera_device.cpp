@@ -818,6 +818,20 @@ int CameraDevice::processControls(Camera3RequestDescriptor *descriptor)
 		}
 	}
 
+	if (settings.getEntry(ANDROID_CONTROL_AE_TARGET_FPS_RANGE, &entry) && entry.count >= 2) {
+		/*
+		 * Map the AE target FPS range to the frame duration limits. Without this the AGC stretches the exposure
+		 * (and so the frame time) as far as the tuning allows in dim light, e.g. 15 fps with a [30, 30] range.
+		 */
+		auto iter = camera_->controls().find(controls::FrameDurationLimits.id());
+		const int32_t minFps = entry.data.i32[0];
+		const int32_t maxFps = entry.data.i32[1];
+		if (iter != camera_->controls().end() && minFps > 0 && maxFps > 0) {
+			const int64_t limits[2] = { 1000000 / maxFps, 1000000 / minFps };
+			controls.set(controls::FrameDurationLimits, Span<const int64_t, 2>(limits));
+		}
+	}
+
 	if (settings.getEntry(ANDROID_STATISTICS_FACE_DETECT_MODE, &entry)) {
 		/* Only set the control if the camera supports it */
 		auto iter = camera_->controls().find(controls::draft::FaceDetectMode.id());
