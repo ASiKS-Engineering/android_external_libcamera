@@ -1718,18 +1718,31 @@ void PiSPCameraData::cfeBufferDequeue(FrameBuffer *buffer)
 		}
 	}
 
-	/* If the last CFE job has completed, we need a new job entry in the queue. */
-	if (cfeJobQueue_.empty() || cfeJobComplete())
-		cfeJobQueue_.push({});
-
-	CfeJob &job = cfeJobQueue_.back();
-
 	/* The buffer must belong to one of our streams. */
 	ASSERT(stream);
 
 	LOG(RPI, Debug) << "Stream " << stream->name() << " buffer dequeue"
 			<< ", buffer id " << index
 			<< ", timestamp: " << buffer->metadata().timestamp;
+
+	if (stream == &cfe_[Cfe::Config]) {
+		/*
+		 * The config buffer is not part of a CFE job and can be re-queued
+		 * straight away. It may complete after the other buffers of its
+		 * frame, so it must not start a new job: that would leave an
+		 * incomplete job at the back of the queue and stall the pipeline.
+		 */
+		handleStreamBuffer(buffer, &cfe_[Cfe::Config]);
+		prepareCfe();
+		handleState();
+		return;
+	}
+
+	/* If the last CFE job has completed, we need a new job entry in the queue. */
+	if (cfeJobQueue_.empty() || cfeJobComplete())
+		cfeJobQueue_.push({});
+
+	CfeJob &job = cfeJobQueue_.back();
 
 	job.buffers[stream] = buffer;
 
@@ -1771,10 +1784,6 @@ void PiSPCameraData::cfeBufferDequeue(FrameBuffer *buffer)
 		ctrl.set(controls::FrameWallClock, wallClockTimestamp);
 		job.sensorControls = std::move(ctrl);
 		job.delayContext = delayContext;
-	} else if (stream == &cfe_[Cfe::Config]) {
-		/* The config buffer can be re-queued back straight away. */
-		handleStreamBuffer(buffer, &cfe_[Cfe::Config]);
-		prepareCfe();
 	}
 
 	handleState();
