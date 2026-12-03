@@ -124,6 +124,7 @@ public:
 	unsigned int getBufferId(FrameBuffer *buffer) const;
 
 	void setExportedBuffer(FrameBuffer *buffer);
+	void removeExternalBuffer(FrameBuffer *buffer);
 
 	int allocateBuffers(unsigned int count);
 	int queueBuffer(FrameBuffer *buffer);
