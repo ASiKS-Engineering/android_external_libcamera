@@ -1415,6 +1415,8 @@ void CameraData::clearIncompleteRequests()
 			if (buffer->request()) {
 				buffer->_d()->cancel();
 				pipe()->completeBuffer(request, buffer);
+				for (RPi::Stream *stream : streams_)
+					stream->removeExternalBuffer(buffer);
 			}
 		}
 
@@ -1447,6 +1449,7 @@ void CameraData::handleStreamBuffer(FrameBuffer *buffer, RPi::Stream *stream)
 		LOG(RPI, Debug) << "Completing request buffer for stream "
 				<< stream->name();
 		pipe()->completeBuffer(request, buffer);
+		stream->removeExternalBuffer(buffer);
 	} else {
 		/*
 		 * This buffer was not part of the Request (which happens if an

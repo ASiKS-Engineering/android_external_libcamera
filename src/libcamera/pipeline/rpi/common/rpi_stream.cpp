@@ -103,6 +103,27 @@ void Stream::setExportedBuffer(FrameBuffer *buffer)
 	bufferEmplace(++id_, buffer);
 }
 
+/*
+ * Forget a buffer that a Request supplied once it has been handed back to the
+ * application. Applications such as the Android HAL create a new FrameBuffer
+ * for every request and destroy it afterwards; a stale entry would keep a
+ * dangling pointer in the map, and a later buffer of another stream allocated
+ * at the same address would then be attributed to this stream (with two ISP
+ * outputs the other output never completed and the pipeline stalled).
+ * Buffers allocated by this stream stay in the map.
+ */
+void Stream::removeExternalBuffer(FrameBuffer *buffer)
+{
+	for (const auto &internal : internalBuffers_) {
+		if (internal.get() == buffer)
+			return;
+	}
+
+	const unsigned int id = getBufferId(buffer);
+	if (id)
+		bufferMap_.erase(id);
+}
+
 int Stream::allocateBuffers(unsigned int count)
 {
 	int ret = 0;
