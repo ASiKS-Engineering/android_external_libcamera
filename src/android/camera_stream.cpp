@@ -136,9 +136,15 @@ int CameraStream::configure()
 	mutex_ = std::make_unique<Mutex>();
 
 	camera3Stream_->max_buffers = configuration().bufferCount;
-	// Android requires at least one buffer
+	/*
+	 * The HAL builds its configuration without stream roles, so the RPi
+	 * pipeline leaves bufferCount at 0. Android requires at least one
+	 * buffer, but a single buffer allows only one request in flight: with
+	 * two output streams the pipeline then stops completing requests. Use
+	 * the count the RPi pipeline generates for viewfinder/video streams.
+	 */
 	if (camera3Stream_->max_buffers == 0)
-		camera3Stream_->max_buffers = 1;
+		camera3Stream_->max_buffers = 4;
 
 	return 0;
 }
